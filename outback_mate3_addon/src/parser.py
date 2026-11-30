@@ -105,9 +105,13 @@ def parse_frame(data: bytes, remote_ip: str) -> list[DeviceUpdate]:
         index = per_type_count.get(device_type, 0) + 1
         per_type_count[device_type] = index
 
+
         try:
             if device_type == 6:
                 state = _parse_inverter(values)
+                updates.append(DeviceUpdate(mac, KIND_INVERTER, index, state))
+            elif device_type == 5:
+                state = _parse_fxr_inverter(values)
                 updates.append(DeviceUpdate(mac, KIND_INVERTER, index, state))
             elif device_type == 3:
                 state = _parse_charge_controller(values)
@@ -117,6 +121,8 @@ def parse_frame(data: bytes, remote_ip: str) -> list[DeviceUpdate]:
         except (IndexError, ValueError) as exc:
             _LOGGER.warning("Failed to parse device block %r: %s", block, exc)
             continue
+
+    
 
     return updates
 
@@ -189,6 +195,54 @@ def _parse_inverter(values: list[str]) -> dict[str, Any]:
     state["grid_mode"] = "grid" if (int(values[20]) & (1 << 6)) else "generator"
 
     return state
+
+def _parse_fxr_inverter(values: list[str]) -> dict[str, Any]:
+    """Parse single-phase FXR / VFXR inverter block (device type 5)."""
+    l1_inverter_current = float(values)
+    l1_charger_current = float(values)
+    l1_buy_current = float(values)
+    l1_sell_current = float(values)
+    l1_ac_input_voltage = float(values)
+    l1_ac_output_voltage = float(values)  # 230V in UK/EU frames
+
+    l1_grid_power = (l1_buy_current * l1_ac_input_voltage) - (
+        l1_sell_current * l1_ac_output_voltage
+    )
+    l1_inverter_power = l1_inverter_current * l1_ac_output_voltage
+    l1_charger_power = l1_charger_current * l1_ac_input_voltage
+
+    return {
+        "l1_inverter_current": l1_inverter_current,
+        "l1_charger_current": l1_charger_current,
+        "l1_buy_current": l1_buy_current,
+        "l1_sell_current": l1_sell_current,
+        "l1_ac_input_voltage": l1_ac_input_voltage,
+        "l1_ac_output_voltage": l1_ac_output_voltage,
+        "l1_grid_power": l1_grid_power,
+        "l1_inverter_power": l1_inverter_power,
+        "l1_charger_power": l1_charger_power,
+        "l2_inverter_current": 0.0,
+        "l2_charger_current": 0.0,
+        "l2_buy_current": 0.0,
+        "l2_sell_current": 0.0,
+        "l2_ac_input_voltage": 0.0,
+        "l2_ac_output_voltage": 0.0,
+        "l2_grid_power": 0.0,
+        "l2_inverter_power": 0.0,
+        "l2_charger_power": 0.0,
+        "grid_power": l1_grid_power,
+        "inverter_power": l1_inverter_power,
+        "charger_power": l1_charger_power,
+        "inverter_current": l1_inverter_current,
+        "charger_current": l1_charger_current,
+        "total_ac_input_voltage": l1_ac_input_voltage,
+        "total_ac_output_voltage": l1_ac_output_voltage,
+        # Note: Verify battery_voltage index against your MATE3 screen (likely index 13 or 14 when non-zero)
+        "battery_voltage": float(values) / 10.0,
+        "inverter_mode": _INVERTER_MODE.get(int(values), "unknown"),
+        "ac_mode": _AC_MODE.get(int(values), "unknown"),
+        "grid_mode": "grid" if (int(values) & (1 << 6)) else "generator",
+    }
 
 
 def _parse_charge_controller(values: list[str]) -> dict[str, Any]:
