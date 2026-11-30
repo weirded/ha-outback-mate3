@@ -198,12 +198,12 @@ def _parse_inverter(values: list[str]) -> dict[str, Any]:
 
 def _parse_fxr_inverter(values: list[str]) -> dict[str, Any]:
     """Parse single-phase FXR / VFXR inverter block (device type 5)."""
-    l1_inverter_current = float(values)
-    l1_charger_current = float(values)
-    l1_buy_current = float(values)
-    l1_sell_current = float(values)
-    l1_ac_input_voltage = float(values)
-    l1_ac_output_voltage = float(values)  # 230V in UK/EU frames
+    l1_inverter_current = float(values[2])
+    l1_charger_current = float(values[3])
+    l1_buy_current = float(values[4])
+    l1_ac_input_voltage = float(values[5])
+    l1_ac_output_voltage = float(values[6])  # 230V in UK/EU frames
+    l1_sell_current = float(values[7])
 
     l1_grid_power = (l1_buy_current * l1_ac_input_voltage) - (
         l1_sell_current * l1_ac_output_voltage
@@ -221,15 +221,6 @@ def _parse_fxr_inverter(values: list[str]) -> dict[str, Any]:
         "l1_grid_power": l1_grid_power,
         "l1_inverter_power": l1_inverter_power,
         "l1_charger_power": l1_charger_power,
-        "l2_inverter_current": 0.0,
-        "l2_charger_current": 0.0,
-        "l2_buy_current": 0.0,
-        "l2_sell_current": 0.0,
-        "l2_ac_input_voltage": 0.0,
-        "l2_ac_output_voltage": 0.0,
-        "l2_grid_power": 0.0,
-        "l2_inverter_power": 0.0,
-        "l2_charger_power": 0.0,
         "grid_power": l1_grid_power,
         "inverter_power": l1_inverter_power,
         "charger_power": l1_charger_power,
@@ -237,13 +228,11 @@ def _parse_fxr_inverter(values: list[str]) -> dict[str, Any]:
         "charger_current": l1_charger_current,
         "total_ac_input_voltage": l1_ac_input_voltage,
         "total_ac_output_voltage": l1_ac_output_voltage,
-        # Note: Verify battery_voltage index against your MATE3 screen (likely index 13 or 14 when non-zero)
-        "battery_voltage": float(values) / 10.0,
-        "inverter_mode": _INVERTER_MODE.get(int(values), "unknown"),
-        "ac_mode": _AC_MODE.get(int(values), "unknown"),
-        "grid_mode": "grid" if (int(values) & (1 << 6)) else "generator",
+        "battery_voltage": float(values[11]) / 10.0,
+        "inverter_mode": _INVERTER_MODE.get(int(values[8]), "unknown"),
+        "ac_mode": _AC_MODE.get(int(values[10]), "unknown"),
+        "grid_mode": "grid" if (int(values[12]) & (1 << 6)) else "generator",
     }
-
 
 def _parse_charge_controller(values: list[str]) -> dict[str, Any]:
     pv_current = float(values[4])
