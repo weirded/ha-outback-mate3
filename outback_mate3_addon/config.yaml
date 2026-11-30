@@ -1,5 +1,5 @@
 name: "Outback MATE3 RDS"
-version: "2.1.1"
+version: "2.1.2"
 slug: outback_mate3
 description: >-
   Listens for Outback MATE3 UDP streaming telemetry and relays parsed device
