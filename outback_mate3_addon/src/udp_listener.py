@@ -30,7 +30,7 @@ class _Mate3DatagramProtocol(asyncio.DatagramProtocol):
         if remote_ip not in self._seen_sources:
             self._seen_sources.add(remote_ip)
             _LOGGER.info("First UDP datagram from %s (%d bytes)", remote_ip, len(data))
-        _LOGGER.debug("UDP %d bytes from %s: %r", len(data), remote_ip, data[:80])
+        _LOGGER.debug("UDP %d bytes from %s: %r", len(data), remote_ip, data)
         self._on_datagram(data, remote_ip)
 
     def error_received(self, exc: Exception) -> None:
