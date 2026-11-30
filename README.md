@@ -56,7 +56,7 @@ Two moving parts live inside Home Assistant — the **add-on** (UDP listener + H
 
 ## Installation
 
-[![Add repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fweirded%2Fha-outback-mate3)
+[![Add repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Frdstevens-gh-gh%2Fha-outback-mate3)
 
 Or manually:
 
