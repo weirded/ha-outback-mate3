@@ -348,6 +348,13 @@ class OutbackSystemSensor(OutbackBaseSensor):
                 return float(sum(socs) / len(socs))
         return None
 
+    @property
+    def available(self) -> bool:
+        """Battery SOC needs an FNDC; every other rollup is always available."""
+        if self._sensor_type == "battery_soc":
+            return bool(self._mate3.fndcs.get(self._mac_address))
+        return super().available
+
     def _get_device_type(self) -> str:
         """Return the type of device."""
         return "system"

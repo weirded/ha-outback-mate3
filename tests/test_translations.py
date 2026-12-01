@@ -105,6 +105,7 @@ def test_strings_does_not_label_keys_the_schema_no_longer_emits():
         "from_battery",
         "to_loads",
         "battery_voltage",
+        "battery_soc",
         "solar_production_energy",
     }
     advertised = live_keys | config_keys | allowlist

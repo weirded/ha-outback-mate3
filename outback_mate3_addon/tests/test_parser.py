@@ -267,6 +267,7 @@ def test_fndc_index_increments_independently_of_other_device_types():
     assert [u.index for u in updates] == [1, 2]
     assert all(u.kind == KIND_FNDC for u in updates)
 
+
 def test_fndc_shunts_all_positive_when_no_sign_bits_set():
     """status_flags=00: no sign bits set, all three shunts positive."""
     payload = b"[AAAAAA-BBBBBB]<10,4,0050,0060,0070,00,00000,530,050,000,00,08>"
