@@ -9,6 +9,13 @@
       'unit': None,
     }),
     dict({
+      'device_class': 'battery',
+      'entity_id': 'sensor.mate3_system_battery_soc',
+      'state': 'unavailable',
+      'state_class': <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'unit': '%',
+    }),
+    dict({
       'device_class': 'voltage',
       'entity_id': 'sensor.mate3_system_battery_voltage',
       'state': '52.5',
