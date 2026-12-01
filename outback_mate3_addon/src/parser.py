@@ -6,7 +6,8 @@ A MATE3 frame looks like:
 
 where:
   - ``MACHI`` / ``MACLO`` are 6-hex-char halves of the MATE3's 12-char device ID
-  - Each ``<...>`` block is one device; ``TYPE`` = 6 (inverter) or 3 (charge controller)
+  - Each ``<...>`` block is one device; ``TYPE`` = 6 (Radian inverter),
+    5 (FXR/VFXR inverter), 4 (FLEXnet DC) or 3 (charge controller)
   - Non-telemetry UDP traffic on the same port (filesystem / HTTP log lines) is
     silently ignored by returning an empty list when the MAC pattern doesn't match.
 
@@ -18,7 +19,9 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,7 +93,7 @@ def parse_frame(data: bytes, remote_ip: str) -> list[DeviceUpdate]:
     _, *blocks = _FRAME_SPLIT.split(text)
     blocks = [b for b in blocks if _DEVICE_BLOCK.match(b)]
 
-    per_type_count: dict[int, int] = {}
+    per_kind_count: dict[str, int] = {}
     updates: list[DeviceUpdate] = []
 
     for block in blocks:
@@ -103,31 +106,38 @@ def parse_frame(data: bytes, remote_ip: str) -> list[DeviceUpdate]:
             _LOGGER.debug("Unparseable device block from %s: %r", remote_ip, block)
             continue
 
-        index = per_type_count.get(device_type, 0) + 1
-        per_type_count[device_type] = index
+        parser = _PARSERS.get(device_type)
+        if parser is None:
+            _LOGGER.debug("Unknown device type %d from %s", device_type, remote_ip)
+            continue
+        kind, parse = parser
+
+        # Index per entity kind (not per raw device type) so Radian (6) and
+        # FXR (5) inverters on one MATE3 never collide on the same index.
+        # Counted before parsing so a malformed block keeps later devices
+        # of the same kind on their usual index.
+        index = per_kind_count.get(kind, 0) + 1
+        per_kind_count[kind] = index
 
         try:
-            if device_type == 6:
-                state = _parse_inverter(values)
-                updates.append(DeviceUpdate(mac, KIND_INVERTER, index, state))
-            elif device_type == 3:
-                state = _parse_charge_controller(values)
-                updates.append(DeviceUpdate(mac, KIND_CHARGE_CONTROLLER, index, state))
-            elif device_type == 4:
-                state = _parse_fndc(values)
-                updates.append(DeviceUpdate(mac, KIND_FNDC, index, state))
-            else:
-                _LOGGER.debug("Unknown device type %d from %s", device_type, remote_ip)
+            state = parse(values)
         except (IndexError, ValueError) as exc:
             _LOGGER.warning("Failed to parse device block %r: %s", block, exc)
             continue
+        updates.append(DeviceUpdate(mac, kind, index, state))
 
     return updates
 
 
-def _parse_inverter(values: list[str]) -> dict[str, Any]:
-    # AC factor scales raw voltages from 120V to 240V-style hardware.
-    ac_factor = 2.0 if float(values[6]) > 150.0 else 1.0
+def _parse_inverter(values: list[str], *, scale_120v: bool = True) -> dict[str, Any]:
+    """Parse an inverter block: Radian (device type 6) or FXR/VFXR (type 5).
+
+    Both use the same 21-field layout. Radian reports per-leg voltages on a
+    120 V scale, doubled here when the reading indicates 240 V hardware. FXR
+    blocks already report the real voltage (e.g. ~230 V on export VFXR
+    models, where the L2 fields carry the 230 V leg), so they skip scaling.
+    """
+    ac_factor = 2.0 if scale_120v and float(values[6]) > 150.0 else 1.0
 
     l1_inverter_current = float(values[2])
     l1_charger_current = float(values[3])
@@ -272,3 +282,12 @@ def _parse_fndc(values: list[str]) -> dict[str, Any]:
         "battery_voltage": float(values[7]) / 10.0,
         "soc": float(values[8]),
     }
+
+
+# MATE3 device type code -> (entity kind, block parser).
+_PARSERS: dict[int, tuple[str, Callable[[list[str]], dict[str, Any]]]] = {
+    6: (KIND_INVERTER, _parse_inverter),
+    5: (KIND_INVERTER, partial(_parse_inverter, scale_120v=False)),
+    3: (KIND_CHARGE_CONTROLLER, _parse_charge_controller),
+    4: (KIND_FNDC, _parse_fndc),
+}
