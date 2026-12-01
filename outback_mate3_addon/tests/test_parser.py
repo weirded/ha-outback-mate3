@@ -291,3 +291,40 @@ def test_fndc_shunt_b_and_c_negative_when_flagged():
 def test_device_update_is_immutable():
     with pytest.raises(Exception):
         DeviceUpdate(mac="x", kind=KIND_INVERTER, index=1, state={}).mac = "y"  # type: ignore[misc]
+
+
+# --- FXR / VFXR inverters (device type 5) -------------------------------------
+
+# 230 V export VFXR: the L2 fields carry the 230 V leg, L1 reads 0 V.
+_FXR_BLOCK = "01,5,00,00,00,00,000,00,000,02,01,03,00,230,00,231,02,000,01,528,064"
+
+
+def test_fxr_block_is_an_inverter_without_120v_scaling():
+    (update,) = parse_frame(f"[AAAAAA-BBBBBB]<{_FXR_BLOCK}>".encode(), REMOTE_IP)
+    assert update.kind == KIND_INVERTER
+    assert update.index == 1
+    inv = update.state
+    # 230 V must not be doubled the way Radian's 120 V-scale readings are.
+    assert inv["l2_ac_input_voltage"] == 230.0
+    assert inv["l2_ac_output_voltage"] == 231.0
+    assert inv["l1_ac_input_voltage"] == 0.0
+    assert inv["l2_inverter_power"] == 2 * 231.0
+    assert inv["l2_charger_power"] == 1 * 230.0
+    assert inv["l2_grid_power"] == 3 * 230.0
+    assert inv["grid_power"] == 3 * 230.0
+    assert inv["battery_voltage"] == 52.8
+    assert inv["inverter_mode"] == "inverting"
+    assert inv["grid_mode"] == "grid"
+
+
+def test_radian_and_fxr_inverters_get_distinct_indices():
+    radian = "01,6,17,00,00,00,117,000,120,09,00,00,00,117,000,121,02,000,01,528,012,000"
+    payload = f"[AAAAAA-BBBBBB]<{radian}><{_FXR_BLOCK}>".encode()
+    updates = parse_frame(payload, REMOTE_IP)
+    assert [(u.kind, u.index) for u in updates] == [(KIND_INVERTER, 1), (KIND_INVERTER, 2)]
+
+
+def test_malformed_block_still_reserves_its_index():
+    payload = f"[AAAAAA-BBBBBB]<01,5,bad><{_FXR_BLOCK}>".encode()
+    (update,) = parse_frame(payload, REMOTE_IP)
+    assert update.index == 2

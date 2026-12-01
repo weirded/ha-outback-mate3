@@ -18,8 +18,9 @@ Key takeaways:
   (L2 sell current) and surfaced a stuck 0 V. Fixed in 2.0.1.
 - Charge-controller battery voltage is `values[11]`, same tenths-of-a-volt
   encoding.
-- Device type 6 = inverter (Radian GS / FX), type 3 = charge controller
-  (FM / FlexMax).
+- Device type 6 = Radian GS inverter, type 5 = FXR / VFXR inverter (same
+  21-field layout, voltages not on the 120 V scale), type 4 = FLEXnet DC
+  battery monitor, type 3 = charge controller (FM / FlexMax).
 - The MATE3 occasionally broadcasts non-telemetry lines on the same UDP
   port (filesystem log, outbound HTTP POST traces). The parser drops those
   by matching the `[MACHI-MACLO]<...>` envelope.
