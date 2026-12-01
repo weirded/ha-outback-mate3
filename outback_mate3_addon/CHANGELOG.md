@@ -3,6 +3,18 @@
 The add-on and its bundled integration share a single version number; see
 the top-level [`CHANGELOG.md`](../CHANGELOG.md) for the combined history.
 
+## 2.2.0 — 2026-11-30
+
+- **FLEXnet DC (FNDC) support.** FNDC battery monitors (MATE3 device type 4)
+  are parsed and their state of charge, battery voltage and shunt currents are
+  advertised to the integration as live sensors.
+- **FXR / VFXR inverter support.** Device type 5 inverters are parsed with the
+  Radian field layout, without the 120 V-scale voltage doubling, so 230 V
+  export units report real voltages.
+- **Stable device numbering.** Devices are numbered per kind, and a malformed
+  block no longer shifts the numbering of later devices of the same kind.
+- Debug logging now includes the full UDP frame.
+
 ## 2.1.0 — 2026-07-17
 
 - **Reliable startup.** If the add-on couldn't refresh the bundled integration
