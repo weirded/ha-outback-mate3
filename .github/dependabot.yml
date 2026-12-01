@@ -18,6 +18,12 @@ updates:
       prefix: deps
     labels:
       - dependencies
+    # pytest-homeassistant-custom-component pins exact versions of these, so
+    # bumping them on their own can never install. They move when it moves.
+    ignore:
+      - dependency-name: pytest
+      - dependency-name: pytest-asyncio
+      - dependency-name: aiohttp
 
   - package-ecosystem: pip
     directory: /outback_mate3_addon
