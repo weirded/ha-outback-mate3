@@ -3,24 +3,34 @@
 All notable changes to the integration and the companion add-on. The two
 share a single version number.
 
-## Unreleased
+## 2.2.0 — 2026-11-30
 
-**Added**
+**New hardware support**
 
-- **FlexNet DC (FNDC) support.** If your system has an FNDC battery monitor,
-  its State of Charge, battery voltage, and all three shunt currents (A/B/C)
-  are now decoded from the UDP stream and exposed as live sensors, alongside
-  a new `Outback Fndc <n>` device. A convenience `Battery SOC` sensor is also
-  added to the System device, averaging SOC across all FNDCs present. Field
-  mapping was reverse-engineered from a live capture and confirmed against a
-  real MATE3's own front-panel Battery Status display.
+- **FLEXnet DC (FNDC) battery monitors.** If your system has an FNDC, its
+  state of charge, battery voltage, and shunt A/B/C currents now show up as
+  live sensors on a new `Outback Fndc <n>` device. A `Battery SOC` sensor on
+  the System device averages state of charge across all FNDCs; on systems
+  without an FNDC it stays unavailable. Thanks @jacob-r-g.
+- **FXR / VFXR inverters.** FXR-family inverters (MATE3 device type 5) are now
+  recognized and get the same inverter sensors as Radian models. Voltages are
+  reported as-is, so 230 V export VFXR units read correctly instead of being
+  scaled like Radian's 120 V-based readings. Thanks @rdstevens-gh-gh.
 
-**Fixed**
+**Fixes**
 
-- Re-synced the add-on's bundled copy of the integration with the canonical
-  `custom_components/outback_mate3/` source, which had drifted (a stale
-  `-dev9` version suffix and a minor formatting difference in
-  `sensor_config.py`).
+- If an inverter block in a MATE3 frame can't be parsed, the other inverters
+  keep their usual numbering instead of shifting into its slot, and a mix of
+  inverter types on one MATE3 no longer collides on the same inverter number.
+
+**Under the hood**
+
+- The add-on's bundled copy of the integration is back in sync with the
+  canonical source (it had drifted to a stale `-dev9` version string).
+- The add-on logs complete UDP frames at debug level, not just the first 80
+  bytes, which makes captures for new device types usable.
+- CI and dependency updates (actions/checkout 7, actions/setup-python 6,
+  action-gh-release 3, pytest-homeassistant-custom-component 0.13.205).
 
 ## 2.1.0 — 2026-07-17
 

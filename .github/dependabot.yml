@@ -9,6 +9,10 @@ updates:
     labels:
       - dependencies
       - ci
+    # Deprecated upstream; newer tags have no builder image. Migrate the
+    # workflow to Home Assistant's reusable build actions instead.
+    ignore:
+      - dependency-name: home-assistant/builder
 
   - package-ecosystem: pip
     directory: /
