@@ -29,7 +29,7 @@ share a single version number.
   canonical source (it had drifted to a stale `-dev9` version string).
 - The add-on logs complete UDP frames at debug level, not just the first 80
   bytes, which makes captures for new device types usable.
-- CI and dependency updates (actions/checkout 7, actions/setup-python 6,
+- CI and dependency updates (actions/checkout 7, actions/setup-python 7,
   action-gh-release 3, pytest-homeassistant-custom-component 0.13.205).
 
 ## 2.1.0 — 2026-07-17
