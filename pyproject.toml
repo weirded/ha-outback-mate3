@@ -1,6 +1,6 @@
 [project]
 name = "ha-outback-mate3"
-version = "2.0.1"
+version = "2.0.0"
 description = "Home Assistant add-on + integration for the Outback Power MATE3 system controller."
 readme = "README.md"
 license = { text = "MIT" }
