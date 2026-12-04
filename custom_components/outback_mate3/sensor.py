@@ -202,9 +202,9 @@ def create_device_entities(mate3: OutbackMate3, mac_address: str) -> list[Sensor
     # it hasn't been given yet; otherwise every repeat is rejected with
     # "does not generate unique IDs". The set lives on the coordinator, so it
     # starts empty on each setup/reload, as it should.
-    created = mate3.__dict__.setdefault("_created_unique_ids", set())
+    created = mate3.created_unique_ids
     entities = [e for e in entities if e.unique_id not in created]
-    created.update(e.unique_id for e in entities)
+    created.update(e.unique_id for e in entities if e.unique_id is not None)
 
     _LOGGER.debug("Created %d entities for MAC %s", len(entities), mac_address)
     return entities
@@ -308,7 +308,10 @@ class OutbackSystemSensor(OutbackBaseSensor):
         charge_controllers = self._mate3.charge_controllers.get(self._mac_address, {})
         if self._sensor_type in ("from_grid", "from_battery", "to_loads") and not inverters:
             return None
-        if self._sensor_type in ("solar_production", "solar_production_energy") and not charge_controllers:
+        if (
+            self._sensor_type in ("solar_production", "solar_production_energy")
+            and not charge_controllers
+        ):
             return None
         if self._sensor_type == "from_grid":
             # Sum up L1 and L2 grid power from all inverters
