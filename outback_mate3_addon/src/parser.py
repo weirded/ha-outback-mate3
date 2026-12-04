@@ -207,7 +207,9 @@ def _parse_inverter(values: list[str], *, scale_120v: bool = True) -> dict[str, 
 
 
 def _parse_fx_inverter(values: list[str]) -> dict[str, Any]:
-    """Parse an FX-family inverter block (device type 2): FX, VFX, FXR, VFXR.
+    """Parse an FX-family inverter block (device type 2): FX, VFX, GFX, GVFX, GFXR.
+
+    (Other FXR/VFXR units report as device type 5 with the Radian layout.)
 
     These units stream the classic 14-field FX status layout rather than the
     21-field Radian layout. Captured from two GFXR3048 (230 V export) units:

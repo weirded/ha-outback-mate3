@@ -375,7 +375,9 @@ def test_fx_type2_grid_power_sign():
     assert buy[0].state["grid_power"] == 1150.0
     assert buy[0].state["l1_charger_power"] == 920.0
     assert buy[0].state["ac_mode"] == "ac-use"
-    sell = parse_frame(b"[AAAAAA-BBBBBB]<01,2,00,00,00,230,231,02,09,000,02,530,025,000>", REMOTE_IP)
+    sell = parse_frame(
+        b"[AAAAAA-BBBBBB]<01,2,00,00,00,230,231,02,09,000,02,530,025,000>", REMOTE_IP
+    )
     assert sell[0].state["grid_power"] == -462.0
     assert sell[0].state["inverter_mode"] == "selling"
 
