@@ -3,6 +3,36 @@
 All notable changes to the integration and the companion add-on. The two
 share a single version number.
 
+## 2.3.0 — 2026-12-04
+
+**New hardware support**
+
+- **FX-family inverters.** FX, VFX, GFX, GVFX and GFXR inverters (MATE3
+  device type 2) are now recognized and get the usual inverter sensors.
+  They're single-leg, so the L2 sensors read 0 and the totals equal L1;
+  they don't report grid vs. generator, so Grid Mode stays unknown. Fixes
+  #17. Thanks @WyattSmith101.
+
+**Fixes**
+
+- **No more startup errors.** The integration no longer logs "does not
+  generate unique IDs" or "Error adding entity" for the System sensors.
+  System rollups (From Grid, From Battery, To Loads, Solar Production,
+  Solar Production Energy, Battery Voltage) now show unknown until the
+  devices they depend on have reported, instead of failing. Thanks
+  @WyattSmith101.
+- New entities get all-lowercase entity IDs, as Home Assistant now expects.
+  Existing entities keep their IDs and history.
+
+**Under the hood**
+
+- The add-on now uses aiohttp 3.14.5.
+- CI moved to Home Assistant's maintained add-on build action. It
+  test-builds amd64 and aarch64; armhf, armv7 and i386 are still listed and
+  still build locally on those systems, but are no longer CI-tested.
+- Removed the stale HACS validation workflow and an invalid `hassio` key
+  from the integration manifest; Hass.io discovery works as before.
+
 ## 2.2.0 — 2026-11-30
 
 **New hardware support**

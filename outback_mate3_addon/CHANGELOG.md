@@ -3,6 +3,15 @@
 The add-on and its bundled integration share a single version number; see
 the top-level [`CHANGELOG.md`](../CHANGELOG.md) for the combined history.
 
+## 2.3.0 — 2026-12-04
+
+- **FX-family inverter support.** Device type 2 inverters (FX, VFX, GFX,
+  GVFX, GFXR) are parsed from the classic 14-field FX layout and reported
+  with the same inverter fields as Radian/FXR, L2 zeroed.
+- aiohttp 3.14.5.
+- The bundled integration includes the 2.3.0 startup fixes (no duplicate
+  unique-ID or "Error adding entity" errors).
+
 ## 2.2.0 — 2026-11-30
 
 - **FLEXnet DC (FNDC) support.** FNDC battery monitors (MATE3 device type 4)
