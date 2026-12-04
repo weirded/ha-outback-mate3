@@ -1,15 +1,30 @@
 name: Builder
 
+# Test-builds the add-on image on every PR and main push. Nothing is pushed:
+# the add-on has no `image:` in config.yaml, so each user's Supervisor builds
+# it locally from the Dockerfile + build.yaml. This job just proves that
+# build still works.
+#
+# Uses home-assistant/builder's build-image action (the old monolithic
+# `home-assistant/builder` action is deprecated). That action only supports
+# amd64 and aarch64, so the 32-bit arches (armhf, armv7, i386) are no longer
+# test-built here; they stay listed in config.yaml and still build locally
+# on those systems from build.yaml.
+
 on:
   push:
     branches:
       - main
     paths:
       - outback_mate3_addon/**
+      - custom_components/**
+      - scripts/sync-bundled-integration.sh
       - .github/workflows/builder.yaml
   pull_request:
     paths:
       - outback_mate3_addon/**
+      - custom_components/**
+      - scripts/sync-bundled-integration.sh
       - .github/workflows/builder.yaml
   workflow_dispatch:
 
@@ -17,35 +32,54 @@ concurrency:
   group: builder-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build ${{ matrix.arch }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [aarch64, amd64, armhf, armv7, i386]
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: aarch64
+            os: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Sync bundled integration into add-on dir
         run: ./scripts/sync-bundled-integration.sh
 
-      - name: Build add-on (${{ matrix.arch }})
-        uses: home-assistant/builder@2025.03.0
+      - name: Read add-on metadata
+        id: meta
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          # Same base image the Supervisor uses for a local build.
+          build_from=$(yq -r ".build_from.${ARCH}" outback_mate3_addon/build.yaml)
+          version=$(yq -r '.version' outback_mate3_addon/config.yaml)
+          [[ -n "$build_from" && "$build_from" != "null" ]] || { echo "::error::no build_from for $ARCH"; exit 1; }
+          echo "build_from=$build_from" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build add-on image (${{ matrix.arch }}, test only)
+        uses: home-assistant/builder/actions/build-image@2026.09.0
         with:
-          # --docker-hub + --image together produce the tag
-          # `ghcr.io/weirded/<arch>-addon-outback-mate3:<version>`. Without
-          # these flags the builder assembles `/:<version>` from empty
-          # repository+image parts and aborts. We split the tag across both
-          # flags (instead of setting `image:` in config.yaml) so local
-          # Supervisor installs keep building from source instead of trying
-          # to pull from this registry.
-          args: |
-            --test \
-            --${{ matrix.arch }} \
-            --target outback_mate3_addon \
-            --docker-hub ghcr.io/weirded \
-            --image {arch}-addon-outback-mate3 \
-            --addon
+          arch: ${{ matrix.arch }}
+          context: ./outback_mate3_addon
+          image: ghcr.io/${{ github.repository_owner }}/${{ matrix.arch }}-addon-outback-mate3
+          image-tags: ${{ steps.meta.outputs.version }}
+          version: ${{ steps.meta.outputs.version }}
+          build-args: |
+            BUILD_FROM=${{ steps.meta.outputs.build_from }}
+          push: "false"
+          cosign: "false"
+          # Required input; only used to log in when pushing, which we don't.
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
