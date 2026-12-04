@@ -3,6 +3,12 @@
 The add-on and its bundled integration share a single version number; see
 the top-level [`CHANGELOG.md`](../CHANGELOG.md) for the combined history.
 
+## 2.3.1 — 2026-12-04
+
+- CONFIG.xml polling retries a truncated document (the MATE3 serves a
+  partial file while rewriting it) up to four times, two seconds apart,
+  and only warns if every attempt is incomplete.
+
 ## 2.3.0 — 2026-12-04
 
 - **FX-family inverter support.** Device type 2 inverters (FX, VFX, GFX,

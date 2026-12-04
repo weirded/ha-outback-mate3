@@ -17,6 +17,7 @@ isn't enabled. The top-level keys are:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -26,6 +27,15 @@ import aiohttp
 _LOGGER = logging.getLogger(__name__)
 
 _HTTP_TIMEOUT = aiohttp.ClientTimeout(total=8)
+
+# The MATE3 periodically rewrites CONFIG.xml in place, and for a few seconds
+# afterwards its web server serves the partly written file (HTTP 200 with a
+# Content-Length matching the short body). Observed on a live unit: a fetch
+# during the rewrite got 2-11 KB of a 14.6 KB document; one ~4 s later got the
+# whole thing. A truncated document always fails to parse (the closing
+# </System_Config> is missing), so retry a few times before giving up.
+_FETCH_ATTEMPTS = 4
+_RETRY_DELAY_S = 2.0
 
 
 def _text(el: ET.Element | None) -> str | None:
@@ -497,26 +507,57 @@ def parse_config(xml_bytes: bytes) -> dict[str, Any]:
     return out
 
 
-async def fetch_config(
-    host: str, timeout: aiohttp.ClientTimeout | None = None
-) -> dict[str, Any] | None:
-    """Fetch + parse CONFIG.xml from ``host``. Returns ``None`` on failure."""
-    url = f"http://{host}/CONFIG.xml"
+async def _get(url: str, timeout: aiohttp.ClientTimeout) -> bytes | None:
     try:
         async with (
-            aiohttp.ClientSession(timeout=timeout or _HTTP_TIMEOUT) as session,
+            aiohttp.ClientSession(timeout=timeout) as session,
             session.get(url) as resp,
         ):
             resp.raise_for_status()
-            body = await resp.read()
+            return await resp.read()
     except Exception as exc:
         _LOGGER.debug("Failed to fetch %s: %s", url, exc)
         return None
-    try:
-        return parse_config(body)
-    except ET.ParseError as exc:
-        _LOGGER.warning("Malformed CONFIG.xml from %s: %s", host, exc)
-        return None
-    except ValueError as exc:
-        _LOGGER.warning("Unexpected CONFIG.xml from %s: %s", host, exc)
-        return None
+
+
+async def fetch_config(
+    host: str,
+    timeout: aiohttp.ClientTimeout | None = None,
+    *,
+    attempts: int = _FETCH_ATTEMPTS,
+    retry_delay_s: float = _RETRY_DELAY_S,
+) -> dict[str, Any] | None:
+    """Fetch + parse CONFIG.xml from ``host``. Returns ``None`` on failure.
+
+    A document that fails to parse is fetched again, up to ``attempts`` times
+    ``retry_delay_s`` apart, because the MATE3 serves a truncated file while
+    it is rewriting it. Only a document that is still malformed after every
+    attempt is logged as a warning.
+    """
+    url = f"http://{host}/CONFIG.xml"
+    last_error: ET.ParseError | None = None
+    for attempt in range(1, attempts + 1):
+        body = await _get(url, timeout or _HTTP_TIMEOUT)
+        if body is None:
+            return None
+        try:
+            return parse_config(body)
+        except ET.ParseError as exc:
+            last_error = exc
+            _LOGGER.debug(
+                "Incomplete CONFIG.xml from %s (%d bytes, attempt %d/%d): %s",
+                host,
+                len(body),
+                attempt,
+                attempts,
+                exc,
+            )
+        except ValueError as exc:
+            _LOGGER.warning("Unexpected CONFIG.xml from %s: %s", host, exc)
+            return None
+        if attempt < attempts:
+            await asyncio.sleep(retry_delay_s)
+    _LOGGER.warning(
+        "Malformed CONFIG.xml from %s after %d attempts: %s", host, attempts, last_error
+    )
+    return None
