@@ -7,7 +7,8 @@ A MATE3 frame looks like:
 where:
   - ``MACHI`` / ``MACLO`` are 6-hex-char halves of the MATE3's 12-char device ID
   - Each ``<...>`` block is one device; ``TYPE`` = 6 (Radian inverter),
-    5 (FXR/VFXR inverter), 4 (FLEXnet DC) or 3 (charge controller)
+    5 (FXR/VFXR inverter, Radian layout), 2 (FX-family inverter, 14-field
+    layout), 4 (FLEXnet DC) or 3 (charge controller)
   - Non-telemetry UDP traffic on the same port (filesystem / HTTP log lines) is
     silently ignored by returning an empty list when the MAC pattern doesn't match.
 
@@ -205,6 +206,75 @@ def _parse_inverter(values: list[str], *, scale_120v: bool = True) -> dict[str, 
     return state
 
 
+def _parse_fx_inverter(values: list[str]) -> dict[str, Any]:
+    """Parse an FX-family inverter block (device type 2): FX, VFX, GFX, GVFX, GFXR.
+
+    (Other FXR/VFXR units report as device type 5 with the Radian layout.)
+
+    These units stream the classic 14-field FX status layout rather than the
+    21-field Radian layout. Captured from two GFXR3048 (230 V export) units:
+
+        <01,2,03,00,00,000,232,00,02,000,00,528,025,000>
+              [2][3][4] [5] [6] [7][8] [9][10][11][12][13]
+
+    - values[2]: inverter current, A     - values[3]: charger current, A
+    - values[4]: buy current, A          - values[5]: AC input voltage, V
+    - values[6]: AC output voltage, V    - values[7]: sell current, A
+    - values[8]: operating mode          - values[9]: error flags
+    - values[10]: AC mode                - values[11]: battery V, tenths
+    - values[12]: misc flags             - values[13]: warning flags
+
+    Currents are whole amps. Voltages are already real values on 230 V units
+    (232 V output alongside 812 W measured downstream at ~3.5 A, reported as
+    3 A), so no 120 V scaling is applied. An FX has a single AC leg, so the
+    L2 fields are zero and the totals equal L1. FX blocks carry no
+    grid/generator flag, so grid_mode is None.
+    """
+    inverter_current = float(values[2])
+    charger_current = float(values[3])
+    buy_current = float(values[4])
+    ac_input_voltage = float(values[5])
+    ac_output_voltage = float(values[6])
+    sell_current = float(values[7])
+
+    # Positive grid power = buying (consumption), negative = selling (production).
+    grid_power = (buy_current * ac_input_voltage) - (sell_current * ac_output_voltage)
+    inverter_power = inverter_current * ac_output_voltage
+    charger_power = charger_current * ac_input_voltage
+
+    return {
+        "l1_inverter_current": inverter_current,
+        "l1_charger_current": charger_current,
+        "l1_buy_current": buy_current,
+        "l1_sell_current": sell_current,
+        "l1_ac_input_voltage": ac_input_voltage,
+        "l1_ac_output_voltage": ac_output_voltage,
+        "l1_grid_power": grid_power,
+        "l1_inverter_power": inverter_power,
+        "l1_charger_power": charger_power,
+        "l2_inverter_current": 0.0,
+        "l2_charger_current": 0.0,
+        "l2_buy_current": 0.0,
+        "l2_sell_current": 0.0,
+        "l2_ac_input_voltage": 0.0,
+        "l2_ac_output_voltage": 0.0,
+        "l2_grid_power": 0.0,
+        "l2_inverter_power": 0.0,
+        "l2_charger_power": 0.0,
+        "grid_power": grid_power,
+        "inverter_power": inverter_power,
+        "charger_power": charger_power,
+        "inverter_current": inverter_current,
+        "charger_current": charger_current,
+        "total_ac_input_voltage": ac_input_voltage,
+        "total_ac_output_voltage": ac_output_voltage,
+        "battery_voltage": float(values[11]) / 10.0,
+        "inverter_mode": _INVERTER_MODE.get(int(values[8]), "unknown"),
+        "ac_mode": _AC_MODE.get(int(values[10]), "unknown"),
+        "grid_mode": None,
+    }
+
+
 def _parse_charge_controller(values: list[str]) -> dict[str, Any]:
     pv_current = float(values[4])
     pv_voltage = float(values[5])
@@ -288,6 +358,7 @@ def _parse_fndc(values: list[str]) -> dict[str, Any]:
 _PARSERS: dict[int, tuple[str, Callable[[list[str]], dict[str, Any]]]] = {
     6: (KIND_INVERTER, _parse_inverter),
     5: (KIND_INVERTER, partial(_parse_inverter, scale_120v=False)),
+    2: (KIND_INVERTER, _parse_fx_inverter),
     3: (KIND_CHARGE_CONTROLLER, _parse_charge_controller),
     4: (KIND_FNDC, _parse_fndc),
 }

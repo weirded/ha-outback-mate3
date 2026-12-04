@@ -328,3 +328,62 @@ def test_malformed_block_still_reserves_its_index():
     payload = f"[AAAAAA-BBBBBB]<01,5,bad><{_FXR_BLOCK}>".encode()
     (update,) = parse_frame(payload, REMOTE_IP)
     assert update.index == 2
+
+
+# --- FX-family inverters (device type 2) --------------------------------------
+# Captured from a MATE3 with two GFXR3048 (230 V export) inverters on ports 1-2
+# and two FLEXmax 80 charge controllers on ports 3-4. Grid disconnected,
+# inverter 1 carrying ~800 W of house load, inverter 2 idle (stacked slave).
+
+
+def test_fx_type2_frame_yields_two_inverters_and_two_charge_controllers():
+    updates = parse_frame(_load("telemetry_fx_type2.bin"), REMOTE_IP)
+    assert [(u.kind, u.index) for u in updates] == [
+        (KIND_INVERTER, 1),
+        (KIND_INVERTER, 2),
+        (KIND_CHARGE_CONTROLLER, 1),
+        (KIND_CHARGE_CONTROLLER, 2),
+    ]
+    assert all(u.mac == EXPECTED_MAC for u in updates)
+
+
+def test_fx_type2_inverter_values():
+    inv1, inv2 = parse_frame(_load("telemetry_fx_type2.bin"), REMOTE_IP)[:2]
+    s = inv1.state
+    assert s["l1_inverter_current"] == 3.0
+    assert s["l1_charger_current"] == 0.0
+    assert s["l1_buy_current"] == 0.0
+    assert s["l1_sell_current"] == 0.0
+    assert s["l1_ac_input_voltage"] == 0.0
+    assert s["l1_ac_output_voltage"] == 232.0  # real 230 V, no 120 V doubling
+    assert s["l1_inverter_power"] == 696.0
+    assert s["inverter_power"] == 696.0
+    assert s["grid_power"] == 0.0
+    assert s["battery_voltage"] == 52.8
+    assert s["inverter_mode"] == "inverting"
+    assert s["ac_mode"] == "no-ac"
+    assert s["grid_mode"] is None
+    assert s["l2_inverter_current"] == 0.0 and s["l2_ac_output_voltage"] == 0.0
+    assert inv2.state["inverter_mode"] == "off"
+    assert inv2.state["l1_ac_output_voltage"] == 226.0
+    assert inv2.state["battery_voltage"] == 53.2
+
+
+def test_fx_type2_grid_power_sign():
+    # Buying 5 A at 230 V in, selling nothing -> +1150 W; selling 2 A at 231 V out -> -462 W.
+    buy = parse_frame(b"[AAAAAA-BBBBBB]<01,2,00,04,05,230,231,00,03,000,02,530,025,000>", REMOTE_IP)
+    assert buy[0].state["grid_power"] == 1150.0
+    assert buy[0].state["l1_charger_power"] == 920.0
+    assert buy[0].state["ac_mode"] == "ac-use"
+    sell = parse_frame(
+        b"[AAAAAA-BBBBBB]<01,2,00,00,00,230,231,02,09,000,02,530,025,000>", REMOTE_IP
+    )
+    assert sell[0].state["grid_power"] == -462.0
+    assert sell[0].state["inverter_mode"] == "selling"
+
+
+def test_fx_type2_produces_every_inverter_schema_key():
+    from src.schema import INVERTER_ENTITIES
+
+    state = parse_frame(_load("telemetry_fx_type2.bin"), REMOTE_IP)[0].state
+    assert {spec.key for spec in INVERTER_ENTITIES} <= set(state)
