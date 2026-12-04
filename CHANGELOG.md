@@ -3,6 +3,16 @@
 All notable changes to the integration and the companion add-on. The two
 share a single version number.
 
+## 2.3.1 — 2026-12-04
+
+**Fixes**
+
+- **No more "Malformed CONFIG.xml" warnings.** The MATE3 rewrites its
+  CONFIG.xml every few minutes, and for a few seconds afterwards it serves
+  a cut-off copy. The add-on now waits and fetches it again (up to four
+  tries, two seconds apart) and only warns if every try comes back
+  incomplete.
+
 ## 2.3.0 — 2026-12-04
 
 **New hardware support**

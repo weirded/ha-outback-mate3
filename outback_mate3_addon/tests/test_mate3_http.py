@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import pytest
-from src.mate3_http import parse_config
+import pytest_asyncio
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+from src.mate3_http import fetch_config, parse_config
 
 FIXTURE = Path(__file__).parent / "fixtures" / "config.xml"
 
@@ -313,3 +317,63 @@ def test_missing_port_blocks_produces_empty_lists():
     assert r["inverters"] == []
     assert r["charge_controllers"] == []
     assert r["mate3"]["firmware"] == "9.9.9"
+
+
+# --- fetch_config: truncated documents while the MATE3 rewrites the file ----
+
+
+class _Mate3Http:
+    """Serves CONFIG.xml from a queue of bodies; the last one repeats."""
+
+    def __init__(self, bodies: list[bytes]) -> None:
+        self.bodies = bodies
+        self.requests = 0
+
+    async def handle(self, request: web.Request) -> web.Response:
+        body = self.bodies[min(self.requests, len(self.bodies) - 1)]
+        self.requests += 1
+        return web.Response(body=body, content_type="text/xml")
+
+
+@pytest_asyncio.fixture
+async def mate3_http():
+    async def _serve(bodies: list[bytes]):
+        fake = _Mate3Http(bodies)
+        app = web.Application()
+        app.router.add_get("/CONFIG.xml", fake.handle)
+        server = TestServer(app)
+        await server.start_server()
+        servers.append(server)
+        return fake, f"{server.host}:{server.port}"
+
+    servers: list[TestServer] = []
+    yield _serve
+    for server in servers:
+        await server.close()
+
+
+async def test_fetch_retries_a_truncated_document(mate3_http, caplog):
+    full = FIXTURE.read_bytes()
+    fake, host = await mate3_http([full[:2198], full[:10704], full])
+    with caplog.at_level(logging.DEBUG, logger="src.mate3_http"):
+        config = await fetch_config(host, retry_delay_s=0)
+    assert config is not None
+    assert len(config["inverters"]) == 2
+    assert fake.requests == 3
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+async def test_fetch_warns_only_after_every_attempt_is_truncated(mate3_http, caplog):
+    fake, host = await mate3_http([FIXTURE.read_bytes()[:4483]])
+    config = await fetch_config(host, attempts=3, retry_delay_s=0)
+    assert config is None
+    assert fake.requests == 3
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+    assert "after 3 attempts" in warnings[0]
+
+
+async def test_fetch_does_not_retry_a_complete_document(mate3_http):
+    fake, host = await mate3_http([FIXTURE.read_bytes()])
+    assert await fetch_config(host, retry_delay_s=0) is not None
+    assert fake.requests == 1
