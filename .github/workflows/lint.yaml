@@ -44,12 +44,13 @@ jobs:
       - name: Install mypy + runtime deps needed for type-checking
         # homeassistant pulls in the stubs mypy needs to resolve the
         # integration's HA imports; aiohttp is the add-on's only runtime dep
-        # (pin matches outback_mate3_addon/requirements.txt); pytest,
+        # (left unpinned: homeassistant pins its own aiohttp, and forcing the
+        # add-on's version makes pip backtrack to an ancient HA); pytest,
         # pytest-asyncio, and syrupy are needed so mypy can resolve
         # test-only imports.
         run: |
           pip install mypy==1.19.1
-          pip install homeassistant aiohttp==3.11.11 voluptuous pytest pytest-asyncio syrupy
+          pip install homeassistant aiohttp voluptuous pytest pytest-asyncio syrupy
 
       # Two invocations because `tests/` and `outback_mate3_addon/tests/`
       # both expose a module named `tests.conftest`, which trips mypy's
