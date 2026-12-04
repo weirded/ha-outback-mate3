@@ -1066,3 +1066,21 @@ async def test_entity_states_snapshot(
             }
         )
     assert projection == snapshot
+
+
+async def test_setup_adds_each_entity_once_and_without_errors(
+    hass: HomeAssistant, fake_addon: _FakeAddOn, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Entity creation re-runs for every newly discovered device; already-added
+    entities must not be handed to HA again ("does not generate unique IDs"),
+    and system rollups must not raise before every device kind has reported."""
+    fake_addon.messages = [SNAPSHOT_PAYLOAD]
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_URL: fake_addon.url}, version=2)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await _wait_for_state(hass, f"sensor.mate3_{MAC.lower()}_inverter_1_grid_power")
+    await hass.async_block_till_done()
+
+    assert "does not generate unique IDs" not in caplog.text
+    assert "Error adding entity" not in caplog.text

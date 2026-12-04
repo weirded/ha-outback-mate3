@@ -197,6 +197,15 @@ def create_device_entities(mate3: OutbackMate3, mac_address: str) -> list[Sensor
                 )
             )
 
+    # This function runs again for every newly discovered device, and each run
+    # rebuilds the entities of every device seen so far. Only hand HA the ones
+    # it hasn't been given yet; otherwise every repeat is rejected with
+    # "does not generate unique IDs". The set lives on the coordinator, so it
+    # starts empty on each setup/reload, as it should.
+    created = mate3.created_unique_ids
+    entities = [e for e in entities if e.unique_id not in created]
+    created.update(e.unique_id for e in entities if e.unique_id is not None)
+
     _LOGGER.debug("Created %d entities for MAC %s", len(entities), mac_address)
     return entities
 
@@ -223,7 +232,7 @@ class OutbackBaseSensor(CoordinatorEntity[OutbackMate3], SensorEntity):
         self._sensor_type = sensor_type
 
         # Create entity_id friendly MAC (replace dots with underscores)
-        mac_id = mac_address.replace(".", "_")
+        mac_id = mac_address.replace(".", "_").lower()
 
         # Gold-tier entity-translations: display name resolves from
         # `entity.sensor.<sensor_type>.name` in strings.json, not a hardcoded
@@ -291,22 +300,35 @@ class OutbackSystemSensor(OutbackBaseSensor):
     @property
     def native_value(self) -> float | None:
         """Return the state of the sensor."""
+        # A kind of device may not have reported yet (inverters and charge
+        # controllers arrive one by one), or may not exist at all on this
+        # system. Report "unknown" rather than raising KeyError or a fake 0,
+        # which would look like a real reading (and a meter reset for energy).
+        inverters = self._mate3.inverters.get(self._mac_address, {})
+        charge_controllers = self._mate3.charge_controllers.get(self._mac_address, {})
+        if self._sensor_type in ("from_grid", "from_battery", "to_loads") and not inverters:
+            return None
+        if (
+            self._sensor_type in ("solar_production", "solar_production_energy")
+            and not charge_controllers
+        ):
+            return None
         if self._sensor_type == "from_grid":
             # Sum up L1 and L2 grid power from all inverters
             total_power = 0
-            for inv in self._mate3.inverters[self._mac_address].values():
+            for inv in inverters.values():
                 total_power += inv.get("l1_grid_power", 0) + inv.get("l2_grid_power", 0)
             return round(total_power)
         elif self._sensor_type == "solar_production":
             # Sum up all charge controller output power
             total_power = 0
-            for cc in self._mate3.charge_controllers[self._mac_address].values():
+            for cc in charge_controllers.values():
                 total_power += cc.get("output_power", 0)
             return round(total_power)
         elif self._sensor_type == "from_battery":
             # Sum up L1 and L2 inverter/charger power from all inverters
             total_power = 0
-            for inv in self._mate3.inverters[self._mac_address].values():
+            for inv in inverters.values():
                 # Add up both L1 and L2 powers
                 inverter_power = inv.get("l1_inverter_power", 0) + inv.get("l2_inverter_power", 0)
                 charger_power = inv.get("l1_charger_power", 0) + inv.get("l2_charger_power", 0)
@@ -316,7 +338,7 @@ class OutbackSystemSensor(OutbackBaseSensor):
             # Sum up From Grid and From Battery
             grid_power = 0
             battery_power = 0
-            for inv in self._mate3.inverters[self._mac_address].values():
+            for inv in inverters.values():
                 # Add up both L1 and L2 grid powers
                 grid_power += inv.get("l1_grid_power", 0) + inv.get("l2_grid_power", 0)
                 # Add up both L1 and L2 inverter/charger powers
@@ -327,14 +349,14 @@ class OutbackSystemSensor(OutbackBaseSensor):
         elif self._sensor_type == "solar_production_energy":
             # Sum up daily kWh from all charge controllers
             total_production = 0
-            for cc in self._mate3.charge_controllers[self._mac_address].values():
+            for cc in charge_controllers.values():
                 if "kwh_today" in cc:
                     total_production += cc["kwh_today"]
             return total_production
         elif self._sensor_type == "battery_voltage":
             # Calculate average battery voltage from charge controllers only
             voltages = []
-            for cc in self._mate3.charge_controllers[self._mac_address].values():
+            for cc in charge_controllers.values():
                 if "battery_voltage" in cc:
                     voltages.append(cc["battery_voltage"])
             if voltages:

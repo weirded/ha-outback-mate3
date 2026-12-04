@@ -107,7 +107,7 @@ class OutbackConfigDiagnosticSensor(CoordinatorEntity[OutbackMate3], SensorEntit
         self._spec = spec
 
         key = spec["key"]
-        mac_id = mac_address.replace(".", "_")
+        mac_id = mac_address.replace(".", "_").lower()
         # Gold-tier entity-translations: name comes from
         # `entity.sensor.<key>.name` in strings.json. `name` is kept in the
         # spec as the readable English source for those entries,

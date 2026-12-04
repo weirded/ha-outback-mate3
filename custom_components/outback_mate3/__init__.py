@@ -170,6 +170,9 @@ class OutbackMate3(DataUpdateCoordinator[None]):
         self.inverters: dict[str, dict[int, dict[str, Any]]] = {}
         self.charge_controllers: dict[str, dict[int, dict[str, Any]]] = {}
         self.fndcs: dict[str, dict[int, dict[str, Any]]] = {}
+        # Unique IDs of sensor entities already handed to HA this setup, so
+        # re-running entity creation for a new device doesn't re-add them.
+        self.created_unique_ids: set[str] = set()
         # Per-MAC parsed CONFIG.xml (firmware, nameplate, setpoints).
         self.config_by_mac: dict[str, dict[str, Any]] = {}
 
