@@ -1084,3 +1084,55 @@ async def test_setup_adds_each_entity_once_and_without_errors(
 
     assert "does not generate unique IDs" not in caplog.text
     assert "Error adding entity" not in caplog.text
+
+
+# --- device names --------------------------------------------------------
+
+
+async def test_device_names_omit_brand_and_keep_ids(
+    hass: HomeAssistant, fake_addon: _FakeAddOn
+) -> None:
+    """Device names carry no "Outback" prefix (the manufacturer field already
+    says "Outback Power"), so with has_entity_name the friendly name reads
+    "Charge Controller 1 Energy Today". Device identifiers, entity unique IDs
+    and entity IDs are unchanged by the rename."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    fake_addon.messages = [SNAPSHOT_PAYLOAD, CONFIG_PAYLOAD]
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_URL: fake_addon.url}, version=2)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await _wait_for_state(hass, f"sensor.mate3_{MAC.lower()}_inverter_1_grid_power")
+    await hass.async_block_till_done()
+
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+
+    expected_devices = {
+        "system": "System",
+        f"inverter_{MAC}_1": "Inverter 1",
+        f"charge_controller_{MAC}_1": "Charge Controller 1",
+    }
+    for identifier, expected_name in expected_devices.items():
+        device = dev_reg.async_get_device(identifiers={(DOMAIN, identifier)})
+        assert device is not None, f"device {identifier} missing"
+        assert device.name == expected_name
+        assert device.manufacturer == "Outback Power"
+
+    cc_energy_today = f"sensor.mate3_{MAC.lower()}_charge_controller_1_kwh_today"
+    reg_entry = ent_reg.async_get(cc_energy_today)
+    assert reg_entry is not None
+    assert reg_entry.unique_id == f"{DOMAIN}_{MAC}_charge_controller_1_kwh_today"
+    assert reg_entry.has_entity_name is True
+    state = hass.states.get(cc_energy_today)
+    assert state is not None
+    assert state.attributes["friendly_name"] == "Charge Controller 1 Energy Today"
+
+    connected = ent_reg.async_get("binary_sensor.mate3_system_connected")
+    assert connected is not None
+    assert connected.unique_id == f"{DOMAIN}_system_connected"
+    state = hass.states.get("binary_sensor.mate3_system_connected")
+    assert state is not None
+    assert state.attributes["friendly_name"] == "System MATE3 Connected"

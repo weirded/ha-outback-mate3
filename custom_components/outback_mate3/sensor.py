@@ -244,10 +244,10 @@ class OutbackBaseSensor(CoordinatorEntity[OutbackMate3], SensorEntity):
 
         device_type = self._get_device_type()
         if device_type == "system":
-            device_name = "Outback System"
+            device_name = "System"
             self.entity_id = f"sensor.mate3_system_{sensor_type}"
         else:
-            device_name = f"Outback {device_type.replace('_', ' ').title()} {device_id}"
+            device_name = f"{device_type.replace('_', ' ').title()} {device_id}"
             self.entity_id = f"sensor.mate3_{mac_id}_{device_type}_{device_id}_{sensor_type}"
 
         self._attr_device_class = device_class

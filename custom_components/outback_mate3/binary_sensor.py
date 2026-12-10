@@ -45,7 +45,7 @@ class OutbackMate3ConnectedSensor(BinarySensorEntity):
         self._mate3 = mate3
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, "system")},
-            name="Outback System",
+            name="System",
             manufacturer="Outback Power",
             model="System",
         )
