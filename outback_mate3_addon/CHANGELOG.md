@@ -3,6 +3,11 @@
 The add-on and its bundled integration share a single version number; see
 the top-level [`CHANGELOG.md`](../CHANGELOG.md) for the combined history.
 
+## 2.4.0 — 2026-12-12
+
+- The bundled integration names devices without the "Outback" prefix
+  ("Charge Controller 1", "Inverter 1", "System"). Entity IDs are unchanged.
+
 ## 2.3.1 — 2026-12-04
 
 - CONFIG.xml polling retries a truncated document (the MATE3 serves a

@@ -3,6 +3,19 @@
 All notable changes to the integration and the companion add-on. The two
 share a single version number.
 
+## 2.4.0 — 2026-12-12
+
+**Changes**
+
+- **Device names no longer start with "Outback".** Devices are now called
+  "Charge Controller 1", "Inverter 1", "Fndc 1" and "System", because
+  the manufacturer field already says "Outback Power". Entity friendly names
+  follow the device name, so they read like "Charge Controller 1 Energy
+  Today" instead of "Outback Charge Controller 1 Energy Today". Unique IDs,
+  device identifiers and entity IDs are unchanged, so dashboards,
+  automations and history keep working. If you renamed a device yourself,
+  your name stays.
+
 ## 2.3.1 — 2026-12-04
 
 **Fixes**
