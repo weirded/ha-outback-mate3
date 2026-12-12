@@ -121,7 +121,7 @@ class OutbackConfigDiagnosticSensor(CoordinatorEntity[OutbackMate3], SensorEntit
             self._attr_unique_id = f"{DOMAIN}_system_{key}"
             device_info = DeviceInfo(
                 identifiers={(DOMAIN, "system")},
-                name="Outback System",
+                name="System",
                 manufacturer="Outback Power",
                 model="System",
             )
@@ -130,7 +130,7 @@ class OutbackConfigDiagnosticSensor(CoordinatorEntity[OutbackMate3], SensorEntit
             self._attr_unique_id = f"{DOMAIN}_{mac_address}_{device_kind}_{device_id}_{key}"
             device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{device_kind}_{mac_address}_{device_id}")},
-                name=f"Outback {device_kind.replace('_', ' ').title()} {device_id}",
+                name=f"{device_kind.replace('_', ' ').title()} {device_id}",
                 manufacturer="Outback Power",
                 model=device_kind.replace("_", " ").title(),
             )
