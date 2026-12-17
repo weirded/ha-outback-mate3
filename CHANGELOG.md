@@ -3,6 +3,16 @@
 All notable changes to the integration and the companion add-on. The two
 share a single version number.
 
+## 2.4.1 — 2026-12-17
+
+**Security**
+
+- **Add-on base image updated to Alpine 3.22.** The add-on now builds on
+  the Home Assistant `3.12-alpine3.22` base image (Python 3.12, unchanged),
+  which ships libexpat 2.9.x. This fixes CVE-2025-59375, where a crafted
+  XML document could exhaust memory. The add-on parses the MATE3's
+  `CONFIG.xml` with Python's XML parser. The integration code is unchanged.
+
 ## 2.4.0 — 2026-12-12
 
 **Changes**

@@ -3,6 +3,12 @@
 The add-on and its bundled integration share a single version number; see
 the top-level [`CHANGELOG.md`](../CHANGELOG.md) for the combined history.
 
+## 2.4.1 — 2026-12-17
+
+- Base image updated to the Home Assistant `3.12-alpine3.22` base (Alpine
+  3.22), fixing libexpat CVE-2025-59375 (a crafted XML document could
+  exhaust memory). The bundled integration code is unchanged.
+
 ## 2.4.0 — 2026-12-12
 
 - The bundled integration names devices without the "Outback" prefix
